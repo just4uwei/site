@@ -1,0 +1,76 @@
+{
+  "assets": {
+    "hero-key": {
+      "hash": "3a5859d5a8f13cf476503bde54ecbcaed92d6266",
+      "files": [
+        "src/hero-key.png"
+      ],
+      "model": "gpt-image-2",
+      "at": "2026-12-10T06:16:48.602Z"
+    },
+    "banner-works": {
+      "hash": "2c8a41c7f9ff3fa930afbbfc86b0cc9c2ab842bd",
+      "files": [
+        "src/banner-works.png"
+      ],
+      "model": "gpt-image-2",
+      "at": "2026-12-10T06:17:29.417Z"
+    },
+    "icon-works": {
+      "hash": "fae2a86c25d5e6abbcb409766d574a16fa90add5",
+      "files": [
+        "src/icon-works.png"
+      ],
+      "model": "gpt-image-2",
+      "at": "2026-12-10T06:17:32.543Z"
+    },
+    "logo": {
+      "hash": "b71bb3e5ca5a51c47a8dabfbe32ba9b2ab7d6525",
+      "files": [
+        "src/logo.png"
+      ],
+      "model": "gpt-image-2",
+      "at": "2026-12-10T06:17:33.637Z"
+    },
+    "banner-about": {
+      "hash": "9937902b76dfcdd977a243695590f7d1ffc1e96c",
+      "files": [
+        "src/banner-about.png"
+      ],
+      "model": "gpt-image-2",
+      "at": "2026-12-10T06:17:59.550Z"
+    },
+    "banner-news": {
+      "hash": "8c607c4aaa55fc200f2ab15b34c4a700c731fd53",
+      "files": [
+        "src/banner-news.png"
+      ],
+      "model": "gpt-image-2",
+      "at": "2026-12-10T06:18:10.755Z"
+    },
+    "banner-apps": {
+      "hash": "3db4b87a4a0d0bb018a043225da0d96bb27e166a",
+      "files": [
+        "src/banner-apps.png"
+      ],
+      "model": "gpt-image-2",
+      "at": "2026-12-10T06:18:11.187Z"
+    },
+    "icon-news": {
+      "hash": "839ea908686e492bc13969e18a180993bd3ae323",
+      "files": [
+        "src/icon-news.png"
+      ],
+      "model": "gpt-image-2",
+      "at": "2026-12-10T06:19:03.354Z"
+    },
+    "icon-apps": {
+      "hash": "2e661dfe4c70eb3df1e6cdf9657be6be0657ecd7",
+      "files": [
+        "src/icon-apps.png"
+      ],
+      "model": "gpt-image-2",
+      "at": "2026-12-10T06:19:04.585Z"
+    }
+  }
+}

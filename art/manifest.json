@@ -1,0 +1,81 @@
+{
+  "title": "紫夜堂 · 前台改版美术（首屏主视觉 + Logo + 栏目徽记 + 栏目横幅）",
+  "style": "Color palette strictly limited to a night violet scheme: near-black blue-violet shadows (#0d0a16), rich violet (#8b5cf6) and deep purple (#6d28d9) glows, a touch of magenta rim light, cold silvery-white highlights (#f2efff), tiny warm amber accents only inside lit windows or lanterns. Absolutely no text, no letters, no numbers, no logos, no watermark, no signature, no border or frame.",
+  "outDir": "src",
+  "defaults": { "size": "1536x1024", "quality": "medium", "background": "opaque", "post": null },
+  "assets": [
+    {
+      "id": "hero-key",
+      "usage": "首页首屏满幅主视觉（背景层，object-fit:cover，焦点偏右；左侧与下方压巨字和文案）。线上转成 public/assets/art/hero-key.webp",
+      "quality": "high",
+      "style": "Cinematic fantasy matte painting, key art for a premium indie game studio website. Dreamy surreal night, volumetric moonlight, soft bloom, fine star dust, painterly yet crisp detail, high dynamic contrast, epic sense of scale.",
+      "prompt": "Ultra-wide epic night landscape. On the right side of the frame, an enormous luminous full moon hangs low, partly veiled by swirling violet and magenta nebula clouds, its glow lighting everything around it. In front of the moon, slightly right of center, a small solitary traditional Chinese pavilion hall with elegant upturned eaves and warm glowing windows sits on top of a floating rock island; roots and thin silver waterfalls trail from the island's underside into the void. A few smaller floating islands drift in the far distance. Two thin shooting stars streak diagonally across the sky. Below, a vast sea of softly glowing clouds stretches to the horizon. The left 45% of the image is calm, dark night sky with only faint stars and a hint of nebula — clear negative space reserved for large overlaid title text. The bottom 20% is dark cloud sea fading toward black."
+    },
+    {
+      "id": "logo",
+      "usage": "顶栏站标（约 30px 高）+ favicon（64/192 方图从同一张原图缩）",
+      "size": "1024x1024",
+      "background": "transparent",
+      "post": { "trim": true, "resize": "512x512", "pad": 0.06 },
+      "style": "Minimal bold emblem design, clean vector-like shapes with a subtle glossy depth and neon glow, must stay readable when shrunk to 24 pixels.",
+      "prompt": "A single emblem: a bold thick crescent moon glowing in a violet-to-silver gradient, and nested inside the curve of the crescent the small crisp silhouette of a traditional Chinese pavilion roof with upturned eaves. Soft violet neon glow hugging the edges. Centered, the whole emblem fully visible, isolated on a fully transparent background, no backdrop, no circle badge behind it."
+    },
+    {
+      "id": "icon-works",
+      "usage": "「游戏作品」栏目徽记：栏目标题旁约 72px、空状态与无封面卡片里约 140px。徽记风格锚点",
+      "size": "1024x1024",
+      "background": "transparent",
+      "post": { "trim": true, "resize": "512x512", "pad": 0.06 },
+      "style": "Isolated single object, semi-realistic 3D render, glossy translucent violet glass with soft inner emissive glow, crisp silhouette, subtle magenta rim light. Fully transparent background, no ground, no shadow plane, no backdrop.",
+      "prompt": "A small retro handheld game console made of translucent violet glass, floating and tilted in a dynamic three-quarter view. Its little screen glows silvery-white and shows a simple tiny crescent moon. A few tiny sparkles float around it. Centered, the entire object visible with generous margin."
+    },
+    {
+      "id": "icon-apps",
+      "usage": "「App」栏目徽记：同 icon-works 的尺寸与用法",
+      "size": "1024x1024",
+      "background": "transparent",
+      "post": { "trim": true, "resize": "512x512", "pad": 0.06 },
+      "styleRefs": ["icon-works"],
+      "style": "Isolated single object, semi-realistic 3D render, glossy translucent violet glass with soft inner emissive glow, crisp silhouette, subtle magenta rim light. Fully transparent background, no ground, no shadow plane, no backdrop.",
+      "prompt": "A slim translucent violet glass smartphone floating and tilted in a dynamic three-quarter view. Its screen glows with a neat grid of small luminous rounded app tiles, plain shapes only, with a tiny crescent moon reflected in the glass. A few tiny sparkles float around it. Centered, the entire object visible with generous margin."
+    },
+    {
+      "id": "icon-news",
+      "usage": "「资讯」栏目徽记：同 icon-works 的尺寸与用法",
+      "size": "1024x1024",
+      "background": "transparent",
+      "post": { "trim": true, "resize": "512x512", "pad": 0.06 },
+      "styleRefs": ["icon-works"],
+      "style": "Isolated single object, semi-realistic 3D render, glossy translucent violet glass with soft inner emissive glow, crisp silhouette, subtle magenta rim light. Fully transparent background, no ground, no shadow plane, no backdrop.",
+      "prompt": "A single glowing paper sky lantern (Chinese kongming lantern) floating upward, its thin paper shell tinted violet and lit warmly from inside by a small flame, a few drifting embers and sparkles around it. Plain paper with no writing or symbols. Three-quarter view, centered, the entire lantern visible with generous margin."
+    },
+    {
+      "id": "banner-works",
+      "usage": "「游戏作品」列表页与作品详情页顶部横幅，裁成约 4:1 的长条，左侧压标题",
+      "styleRefs": ["hero-key"],
+      "style": "Cinematic fantasy matte painting, dreamy surreal night, volumetric moonlight, soft bloom, fine star dust, painterly yet crisp detail. Composition built for a very wide crop: all key elements stay inside the middle horizontal band (between 30% and 70% of the height); the left third is darker and simpler for overlaid title text.",
+      "prompt": "A dreamlike night sky filled with small floating islands shaped like playful platform-game levels: stacked glowing stone blocks, tiny bridges, little stairs and a few glowing collectible orbs. A tiny silhouetted adventurer leaps between two islands. A huge pale moon and violet nebula glow behind them on the right side."
+    },
+    {
+      "id": "banner-apps",
+      "usage": "「App」列表页与 App 详情页顶部横幅，同 banner-works",
+      "styleRefs": ["hero-key"],
+      "style": "Cinematic fantasy matte painting, dreamy surreal night, volumetric moonlight, soft bloom, fine star dust, painterly yet crisp detail. Composition built for a very wide crop: all key elements stay inside the middle horizontal band (between 30% and 70% of the height); the left third is darker and simpler for overlaid title text.",
+      "prompt": "A quiet rooftop workshop at night under a huge moon on the right: a simple wooden desk on the tiled roof of a traditional pavilion, and above it several translucent holographic interface panels and floating glowing app windows hover in the air, made only of abstract shapes and soft light. Thin luminous lines connect the panels like constellations."
+    },
+    {
+      "id": "banner-news",
+      "usage": "「资讯」列表页与资讯详情页顶部横幅，同 banner-works",
+      "styleRefs": ["hero-key"],
+      "style": "Cinematic fantasy matte painting, dreamy surreal night, volumetric moonlight, soft bloom, fine star dust, painterly yet crisp detail. Composition built for a very wide crop: all key elements stay inside the middle horizontal band (between 30% and 70% of the height); the left third is darker and simpler for overlaid title text.",
+      "prompt": "Hundreds of glowing paper sky lanterns rising slowly into a violet night sky above a dark sea of clouds, denser and brighter toward the right side where a huge moon glows through nebula clouds. The distant silhouette of a pavilion on a floating island is barely visible near the horizon. Plain lanterns with no writing."
+    },
+    {
+      "id": "banner-about",
+      "usage": "「关于」页顶部横幅，同 banner-works",
+      "styleRefs": ["hero-key"],
+      "style": "Cinematic fantasy matte painting, dreamy surreal night, volumetric moonlight, soft bloom, fine star dust, painterly yet crisp detail. Composition built for a very wide crop: all key elements stay inside the middle horizontal band (between 30% and 70% of the height); the left third is darker and simpler for overlaid title text.",
+      "prompt": "A lone small figure seen from behind, sitting on the curved roof ridge of a traditional Chinese pavilion, quietly gazing at an enormous moon on the right. A small laptop beside the figure casts a faint violet glow. Stars and soft nebula fill the sky, a sea of clouds lies far below."
+    }
+  ]
+}

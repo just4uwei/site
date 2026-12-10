@@ -57,7 +57,8 @@ src/
     settings.js 站点设置 key/value（DEFAULTS 就是键白名单）
     images.js   图片元数据进库、字节落盘 /var/lib/site/images/<id>
     stats.js    访问统计：按天聚合（不存 IP/UA/逐条日志），只出报表给管理台
-public/         公开站点静态文件：8 个前台页 + assets/（**进部署包**）
+public/         公开站点静态文件：8 个前台页 + assets/（site.css/site.js + art/ 位图）（**进部署包**）
+art/            前台位图的出图清单 manifest.json、原图 src/、导出脚本 export.mjs（**不进部署包**）
 console/        管理后台页面 admin.html + assets/（**不进部署包**，线上没有这个目录）
 seed.js         往**本地**库塞示例内容，方便看效果（不进部署包）
 selftest.js     零依赖端到端自检，同时是回归网与活文档
@@ -73,6 +74,7 @@ npm run dev          # 同上，带 --watch
 npm run seed         # 塞示例内容（只动本地 data/，已有内容就不覆盖）
 npm run selftest     # 服务端自检，改业务后必跑；它是重构时的保命网
 npm run selftest:pages  # 页面冒烟，改前端后必跑（没装 Edge/Chrome 会自动跳过）
+node art/export.mjs # 位图换图后重新导出 public/assets/art/（需要 PATH 里有 ffmpeg）
 bash deploy/pack.sh  # 打包（产出 deploy/site-server.tar.gz，绝不含数据目录）
 ```
 
@@ -100,32 +102,40 @@ bash deploy/pack.sh  # 打包（产出 deploy/site-server.tar.gz，绝不含数�
 ## 前端设计约定
 站名叫**紫夜堂**，视觉照名字走：近黑的夜蓝紫底（`--void #0d0a16`）、
 冷白正文（`--chalk #f2efff`）、亮紫强调（`--violet #8b5cf6`）。
-排版语言是「巨字 + 小号大写宽字距眉标 + 药丸 + 主视觉与巨字图层穿插」。
+排版语言是「巨字 + 小号大写宽字距眉标 + 药丸」；2026-12 美术改版后整站加了一层
+位图主视觉：首屏满幅（月下浮空岛上的一座堂）、每个栏目一张横幅 + 一枚徽记
+（works 掌机 / apps 手机 / news 孔明灯）、首页关于长条、站标月牙亭。
+位图资源全部由 vibe-art 出图：**清单 `art/manifest.json`、原图 `art/src/`、
+导出脚本 `art/export.mjs`**（这三样不进部署包）；换图流程是改 manifest →
+`art_batch` 重出 → `node art/export.mjs` 重新导出。进部署包的只有导出产物
+`public/assets/art/*.webp`（大图带 `-960` 手机版，页面用 `srcset` 自挑）。
 色与字的 token 全在 `public/assets/site.css` 顶部，改配色只改那里——
 但 `src/http/routes/static.js` 里的 404 页引不了 CSS，那几个色值是手工对齐的副本，
 改配色记得回去同步。
 
-六条别踩的：
+八条别踩的：
 
 - **字体全走系统栈**。Google Fonts 在大陆取不到，不许把站点挂在它上面。
-- **中文没有压缩黑体，别去伪造**。参考设计的张力来自极窄的 compressed sans，
-  系统中文字体里没有对应物；巨字的气势改由字号 + 字重 + 负字距给。
+- **中文没有压缩黑体，别去伪造**。巨字的气势由字号 + 字重 + 负字距 + 渐变发光给。
   Windows 上中文最粗只到雅黑 Bold(700)，所以巨字统一 `font-weight:700`——
   写 900 只会触发难看的合成加粗。
 - **巨字字号按字数算**：`--n` 由 `site.js` 按标题长度注入，CSS 里
-  `clamp(2.5rem, calc(90vw / var(--n,3)), 26rem)`。写死 vw 值的话，
-  站名从三个字改成四个字就直接溢出屏幕。用默认月相图时收到 `66vw`
-  （`.hero-stage.has-sky`）给图让位——满幅的巨字会把图整张盖死。
-- **首屏默认主视觉是手写的月相 SVG**（`site.js` 的 `heroSky()`）：一轮月从
-  新月长到满月排在一条轨道上，七个相位＝七个晚上，呼应「一两个晚上玩完」。
-  终止线按真几何算（椭圆 x 半轴 `r·|1-2f|`），路径由脚本算好写死，运行时不算三角。
-  颜色一律取 `site.css` 的 token，没有写死色值。后台传了 `hero_image_id`
-  就改用那张照片。两者叠法相反：**照片压在巨字上，月相图垫在巨字下**——
-  月相图是暗底上的几个亮点，压上去只会把字糊掉。
+  `clamp(3.25rem, calc(60vw / var(--n,3)), 16rem)`（窄屏 80vw，页脚落款 84vw）。
+  写死 vw 值的话，站名从三个字改成四个字就直接溢出屏幕。
+- **渐变巨字是逐字 span**（`.wordmark .ch`）：`background-clip:text` 的渐变
+  不好整段插值；逐字上色后外层不要再加 transform/filter 动画，
+  Chromium 会丢字。扫光条（`::after` 用 `data-text` 叠同一串字）同理。
+- **满幅底图的层级是定死的**：底图 z0（`data-parallax` 外扩 3%）、星空 canvas
+  `#sky` z1（fixed，压在底图上、正文下）、`.shell` 正文 z2、顶栏 z50。
+  给满幅图的容器加 `isolation` 或 `transform` 以外的层叠上下文，星空就会盖错层
+  ——首页关于长条为此用的是 `::after` 遮罩而不是 `::before`（同层按 DOM 顺序画）。
+- **横幅按看点裁切**：横幅是 3:1 宽图，`site.js` 的 `FOCUS` 记着每张图的
+  看点位置（`object-position`），换图要同步改，否则竖屏上把月亮裁掉。
 - **首屏名片可以没有**：`author_note` 留空时整张名片不出现。
   设置项默认就是空的，别假设它们有值。
-- **首屏药丸不是装饰**，是带真实计数、可点的栏目入口，没内容的栏目不出现。
-  结构要编码信息，不然就是好看的噪音。
+- **入口与药丸不是装饰**：首屏药丸、入口卡带真实计数，没内容的栏目不给链接、
+  只标「筹备中」；月相小签名（七个相位＝七个晚上）压在 `hero_since` 旁，
+  480px 以下隐藏。结构要编码信息，不然就是好看的噪音。
 
 前端改完跑 `npm run selftest:pages`。服务端自检 100 项全绿也照样漏过整页白屏
 （列表页往一个不存在的容器写 `innerHTML`），页面冒烟就是为这个补的。

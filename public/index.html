@@ -2,21 +2,22 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0d0a16">
 <title>紫夜堂 · 独立游戏与小工具</title>
 <meta name="description" content="个人游戏作品、App 介绍与产品资讯。">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/art/logo-64.png">
+<link rel="apple-touch-icon" href="assets/art/logo-192.png">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="preload" as="image" href="assets/art/hero-key.webp" imagesrcset="assets/art/hero-key-960.webp 960w, assets/art/hero-key.webp 1774w" imagesizes="100vw" fetchpriority="high">
 </head>
 <body data-page="home">
-  <div class="shell">
-    <div id="topbar"></div>
-    <main id="main"><p class="empty">正在加载…</p></main>
-    <div id="foot"></div>
-  </div>
+  <div id="topbar"></div>
+  <main id="main"><div class="shell page-pad"><p class="empty">正在加载…</p></div></main>
+  <div id="foot"></div>
   <noscript>
-    <div class="shell"><p class="empty">个人游戏作品、App 介绍与产品资讯。本站内容需要 JavaScript 才能显示。</p></div>
+    <div class="shell page-pad"><p class="empty">个人游戏作品、App 介绍与产品资讯。本站内容需要 JavaScript 才能显示。</p></div>
   </noscript>
   <script src="assets/site.js"></script>
 </body>
