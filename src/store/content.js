@@ -113,6 +113,21 @@ function countPublished(kind) {
   return Number(db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE status = 'published'`).get().n);
 }
 
+/**
+ * 批量取标题：{ [id]: title }。访问统计出报表时把 `works:12` 换成人能读的标题，
+ * 一次查完而不是逐条 get()——那会把整行正文也捞出来。
+ * 含草稿：统计的是被打开过的页面，那条内容后来下架了不代表数字要消失。
+ */
+function titlesByIds(kind, ids) {
+  const t = table(kind);
+  const list = [...new Set(ids)].filter((n) => Number.isInteger(n) && n > 0);
+  if (!list.length) return {};
+  const rows = db.prepare(
+    `SELECT id, title FROM ${t} WHERE id IN (${list.map(() => '?').join(', ')})`,
+  ).all(...list);
+  return Object.fromEntries(rows.map((r) => [r.id, r.title]));
+}
+
 /** 全站最近一次内容更新时间（只看已发布）。0 表示还没有已发布内容 */
 function latestUpdate() {
   let newest = 0;
@@ -155,5 +170,6 @@ function removeShot(id) {
 module.exports = {
   KINDS, isKind,
   listPublished, listAll, get, neighbours, save, setStatus, remove, countPublished, latestUpdate,
+  titlesByIds,
   listShots, addShot, removeShot,
 };

@@ -148,6 +148,39 @@ input:focus, select:focus, textarea:focus { border-color: var(--jade); outline: 
 .cover-pick { display: flex; gap: .7rem; align-items: flex-start; }
 .cover-pick img { width: 6rem; aspect-ratio: 4/3; object-fit: cover; border: 1px solid var(--line); background: var(--jade-soft); }
 
+/* ---------- 访问统计 ----------
+ * 和后台其余部分同一套语言：方框、细线、等宽小标签。数字做大是因为这一屏
+ * 就是来看数字的，其它都是它的注脚。 */
+.stat-cards { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); margin-bottom: 1.2rem; }
+.stat { border: 1px solid var(--line); border-left: 3px solid var(--jade); padding: .7rem .85rem; }
+.stat span { display: block; font: 400 .6875rem/1 var(--f-mono); letter-spacing: .1em; color: var(--dim); }
+.stat b { display: block; font: 600 1.9rem/1.1 var(--f-mono); margin-top: .35rem; }
+/* 口径的小字不是装饰：「访客」这个词不写清楚就会被当成"有多少人来过"，
+   而它其实是逐日去重之和。机器人那格同理，必须写明它不进另外两个数。 */
+.stat em { display: block; font-style: normal; font-size: .75rem; color: var(--dim); margin-top: .2rem; }
+.stat.bots { border-left-color: var(--grid-major); }
+.stat.bots b { color: var(--dim); }
+
+.chart-box { border: 1px solid var(--line); padding: .7rem .8rem .5rem; }
+/* 底线不是装饰：刚上线时只有最后一两天有数，没有这条线整个框就是一片空白，
+   看着像图没加载出来，而不是"前面那些天确实没人来"。 */
+.chart { display: block; width: 100%; height: 8.5rem; border-bottom: 1px solid var(--grid-major); }
+/* preserveAspectRatio="none" 会把条横向拉满整宽；只有矩形，没有描边会被拉歪 */
+.chart .hit { fill: transparent; }
+.chart .hit:hover { fill: var(--jade-soft); }
+.chart .v { fill: #ddd6fe; }   /* 浏览量：浅 */
+.chart .u { fill: var(--jade); } /* 访客：深，永远只露底部一截 */
+.xaxis { display: flex; justify-content: space-between; font: 400 .6875rem/1 var(--f-mono); color: var(--dim); margin-top: .35rem; }
+.legend { display: flex; align-items: center; gap: .35rem; font-size: .75rem; color: var(--dim); margin: .5rem 0 0; }
+.legend i { width: .7rem; height: .7rem; display: inline-block; }
+.legend i.v { background: #ddd6fe; }
+.legend i.u { background: var(--jade); margin-left: .7rem; }
+.legend .muted { margin-left: auto; }
+
+.range button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+/* 表格里的占比条：比再写一列百分数好读，一眼看出长尾从哪儿开始 */
+.bar { display: block; height: .5rem; min-width: 2px; background: #ddd6fe; border-left: 2px solid var(--jade); }
+
 /* ---------- 提示条 ---------- */
 .note { border: 1px solid var(--jade); background: var(--jade-soft); color: var(--jade); padding: .55rem .75rem; font-size: .875rem; margin-bottom: .9rem; }
 .note.bad { border-color: var(--seal); background: #fdeaea; color: var(--seal); }

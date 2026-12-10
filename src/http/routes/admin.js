@@ -15,6 +15,7 @@
 //   /api/admin/images/upload?alt=             POST 二进制图片本体
 //   /api/admin/images/delete                  POST { id }
 //   /api/admin/settings                       GET / POST 站点设置
+//   /api/admin/stats?days=                    GET  访问统计（只读，前台无对应接口）
 'use strict';
 
 const { sendJson, readJson, readBinary } = require('../respond');
@@ -148,6 +149,13 @@ async function handle(req, res, url) {
     const b = await readJson(req);
     const n = store.settings.update(b);
     return sendJson(res, 200, { updated: n, site: store.settings.all() });
+  }
+
+  // ==== 访问统计（只读）====
+  // 计数在 routes/static.js 出页面时做，这里只出报表。
+  // **前台没有对应接口**：数字只给管理台看，公开页面一个数字都不露（需求文档 §6）。
+  if (p === '/api/admin/stats' && req.method === 'GET') {
+    return sendJson(res, 200, store.stats.overview(url.query.days));
   }
 
   return false;

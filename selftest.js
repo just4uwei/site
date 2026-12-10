@@ -42,6 +42,8 @@ function req(method, p, body, opts) {
     if (data) headers['Content-Length'] = data.length;
     if (o.token) headers.Authorization = 'Bearer ' + o.token;
     if (o.ifNoneMatch) headers['If-None-Match'] = o.ifNoneMatch;
+    // 任意请求头。访问统计要按 User-Agent / Referer 分流，没这个就测不了
+    Object.assign(headers, o.headers || {});
     const r = http.request(BASE + p, { method, headers }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
@@ -245,6 +247,76 @@ const PNG = Buffer.from(
   expect(r.status === 404 && r.body.includes('这个地址没有内容'), '未知页面 -> 自带的 404 页');
   r = await req('GET', '/api/nope');
   expect(r.status === 404 && j(r.body).error === 'not found', '未知 API -> JSON 404（不当文件找）');
+
+  // ---- 访问统计 ----
+  //
+  // 需求文档 §6 原本把"访客统计面板"列为决定不做，已按它自己的规矩改过（见 FR-11）。
+  // 推翻的只有后台面板那半条，所以这里最要紧的两条断言是**边界**：
+  // 没有公共统计接口，且前面那些"访客 POST 一律 405"的断言必须仍然全绿。
+  const HUMAN = { 'User-Agent': 'Mozilla/5.0 selftest-human' };
+  const stats = async (days) => j((await req('GET',
+    `/api/admin/stats?days=${days || 7}`, undefined, { token: tk })).body);
+
+  r = await req('GET', '/api/admin/stats');
+  expect(r.status === 401, '/api/admin/stats 未带 token -> 401');
+  r = await req('GET', '/api/stats');
+  expect(r.status === 404, '没有公共统计接口 /api/stats -> 404（数字只给管理台，不对外）');
+
+  let s = await stats();
+  expect(s.totals.views === 0 && s.totals.bots > 0,
+    '前面那些不带 User-Agent 的请求全算机器人，一次都没混进人类浏览量');
+  expect(s.daily.length === 7 && s.daily[6].day === s.range.to,
+    'daily 补齐到 days 长度（缺的日子补 0，前端画图不用自己填洞）');
+  expect((await stats(999)).days === 365, 'days 夹在 1..365，防一次拉出无限长的序列');
+
+  r = await req('GET', '/', undefined, { headers: HUMAN });
+  r = await req('GET', '/', undefined, { headers: HUMAN, ifNoneMatch: r.headers.etag });
+  expect(r.status === 304, '第二次访问首页命中 ETag -> 304');
+  s = await stats();
+  expect(s.totals.views === 2,
+    '304 也计数（静态页是 no-cache，回头客只回 304，漏掉就等于只数得到新访客）');
+  expect(s.totals.visitors === 1, '同一 IP+UA 浏览两次 = 2 次浏览、1 个访客');
+
+  const bots = s.totals.bots;
+  await req('GET', '/', undefined, { headers: { 'User-Agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' } });
+  s = await stats();
+  expect(s.totals.bots === bots + 1 && s.totals.views === 2 && s.totals.visitors === 1,
+    '爬虫单独计在 bots，不混进浏览量与访客数');
+  expect(s.pages.every((p) => p.views <= 2), '爬虫也没往页面表里塞行');
+
+  await req('GET', `/work.html?id=${withCover}`, undefined, { headers: HUMAN });
+  s = await stats();
+  const detail = s.pages.find((p) => p.page === `works:${withCover}`);
+  expect(!!detail, '详情页归到具体某条内容（works:<id>），这正是 nginx 日志答不出的那个问题');
+  expect(detail.label.includes('带封面的作品'), '报表里把 works:<id> 换成真标题');
+  expect(detail.href === `work.html?id=${withCover}`, '统计行带回前台的相对地址');
+  expect(s.pages.some((p) => p.page === 'home' && p.views === 2), '首页两次浏览归到 home');
+
+  await req('GET', '/assets/site.css', undefined, { headers: HUMAN });
+  await req('GET', '/admin.html', undefined, { headers: HUMAN });
+  s = await stats();
+  expect(s.totals.views === 3, '/assets/* 与本地管理台页面都不计数（只数 public/ 下的 .html）');
+
+  await req('GET', '/about', undefined, { headers: { ...HUMAN, Referer: 'https://example.com/a/b' } });
+  await req('GET', '/about', undefined, { headers: { ...HUMAN, Referer: `${BASE}/works` } });
+  s = await stats();
+  expect(s.refs.some((x) => x.host === 'example.com'), '外部来源按域名记（只存域名，不存完整 URL）');
+  expect(!s.refs.some((x) => x.host === '127.0.0.1'), '同域跳转不算来源，不然满屏都是自己');
+
+  await req('GET', '/nope-nope-nope', undefined, { headers: HUMAN });
+  s = await stats();
+  expect(s.pages.some((p) => p.page === '404'), '找不到的地址单独记一行（好知道哪个外链写错了）');
+  expect(s.pages.find((p) => p.page === '404').href === '',
+    '404 那行不给地址——链到 404.html 只会再打开一个真的 404');
+
+  // 隐私：库里存的必须是哈希，不是 IP 也不是 UA。这条断言是这套设计的底线。
+  const peek = new (require('node:sqlite').DatabaseSync)(store.DB_PATH, { readOnly: true });
+  const fps = peek.prepare('SELECT day, fp FROM stats_seen').all();
+  const refRows = peek.prepare('SELECT host FROM stats_ref').all();
+  peek.close();
+  expect(fps.length > 0 && fps.every((x) => /^[0-9a-f]{16}$/.test(x.fp)),
+    '访客指纹只是 16 位十六进制哈希——库里没有 IP，也没有 User-Agent');
+  expect(refRows.every((x) => !x.host.includes('/')), '来源表只存域名，不存路径');
 
   // ---- 管理台密码哈希（hash-admin.js / verifyPw 回环）----
   const stored = store.hashPw('test-pw');

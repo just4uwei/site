@@ -11,6 +11,7 @@
 
 **访客只读**：站点没有评论、留言、投稿、点赞这类用户产出内容的功能，也没有对应的接口。
 这是产品决定，不是还没做——详见 [doc/需求文档.md](doc/需求文档.md) 第 6 节。
+后台有访问统计（FR-11），但它是服务端被动计数，前台既不上报也不显示任何数字。
 
 本工程由 `../platform/template` 脚手架生成，遵循**单机多系统**发布规范：
 与其它系统共用一台云主机与同一个 nginx 网关，代码/数据/用户/日志/端口全隔离。
@@ -55,6 +56,7 @@ src/
     content.js  works/apps/news 三个**同构**模块 + 截图（一套 SQL 通吃）
     settings.js 站点设置 key/value（DEFAULTS 就是键白名单）
     images.js   图片元数据进库、字节落盘 /var/lib/site/images/<id>
+    stats.js    访问统计：按天聚合（不存 IP/UA/逐条日志），只出报表给管理台
 public/         公开站点静态文件：8 个前台页 + assets/（**进部署包**）
 console/        管理后台页面 admin.html + assets/（**不进部署包**，线上没有这个目录）
 seed.js         往**本地**库塞示例内容，方便看效果（不进部署包）
@@ -87,6 +89,9 @@ bash deploy/pack.sh  # 打包（产出 deploy/site-server.tar.gz，绝不含数�
 - **前端一律相对路径**，禁止 `/api/x`、`/assets/x` 这种绝对路径（见上面「最关键的事实」）。
 - 前台是只读的：`public.js` 里 GET 之外一律 405，且**不要新增任何写入型前台接口**。
   要加，先回头看需求文档为什么排除了它。
+- **访问统计只在 `static.js` 出页面时计数，不加前端埋点**——埋点要 POST 上报接口，
+  那正面违反上一条。计数点在 ETag/304 分支**之前**（回头客拿的是 304，放后面就全丢了）。
+  统计数字只出给 `/api/admin/stats`，**没有公共统计接口，前台页面一个数字都不露**。
 - 正文渲染走 `paragraphs()`，纯文本转义后分段，**不解析 HTML**——后台内容也不给注入的机会。
 - 数据只写 `config.DATA_DIR`（生产 `/var/lib/site`），路径不要硬编码。
 - 改表结构必须等幂：新表用 `CREATE TABLE IF NOT EXISTS`，**给已有表加列必须用 `addColumnIfMissing`**。
@@ -135,6 +140,9 @@ bash deploy/pack.sh  # 打包（产出 deploy/site-server.tar.gz，绝不含数�
 - **线上不留管理后台页面**：`console/` 不进部署包，线上访问 `/admin.html` 必须 404。
   接口（`/api/admin/*`）仍留在线上，否则本地管理台无从连接——去掉的是页面，不是 API。
   `deploy/pack.sh` 的 ITEMS 别把 `console/` 加回去，`selftest.js` 有断言盯着。
+- **访问统计不落个人数据**：不存 IP、不存 UA、不种 cookie、不引第三方脚本。
+  独立访客靠 `sha256(secret.key + 当天日期 + IP + UA)` 前 16 位判重，盐带日期故隔天关联不起来，
+  且只留 2 天。要改统计口径，别顺手把原始 IP 存进去——那是这套设计唯一不肯做的事。
 - 图片上传按 Content-Type 过白名单（png/jpeg/webp/gif/svg），单张 8M 封顶——站点不是文件托管
 - `*.pem` 私钥勿泄露、勿入库
 - 打包清单绝不含数据目录；部署脚本绝不删改 `/var/lib/site`

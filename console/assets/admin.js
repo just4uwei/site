@@ -176,6 +176,7 @@ function renderShell() {
         ${KINDS.map((k) => `<button data-tab="${k.key}" aria-selected="false">${k.label}</button>`).join('')}
         <button data-tab="images" aria-selected="false">图库</button>
         <button data-tab="settings" aria-selected="false">站点设置</button>
+        <button data-tab="stats" aria-selected="false">访问统计</button>
       </div>
       <div class="panel"><div id="flash"></div><div id="view"></div></div>
     </div>`;
@@ -196,6 +197,7 @@ async function showTab(tab) {
   try {
     if (tab === 'images') await viewImages();
     else if (tab === 'settings') await viewSettings();
+    else if (tab === 'stats') await viewStats();
     else await viewList(tab);
   } catch (e) {
     flash(e.message, true);
@@ -530,6 +532,99 @@ async function viewSettings() {
       await call('POST', 'api/admin/settings', p);
       flash('设置已保存，前台刷新即生效');
     } catch (err) { flash(err.message, true); }
+  });
+}
+
+// ---------- 访问统计 ----------
+//
+// 计数发生在服务端出页面时（src/http/routes/static.js），不是前端埋点——
+// 埋点要一个 POST 接口，而前台是只读的，这是需求不是遗漏。
+// 这个面板是这些数字**唯一**的出口：公开页面一个数字都不显示（需求文档 §6）。
+const RANGES = [7, 30, 90];
+
+/** 把统计行里的相对地址拼成能点开的前台地址（管线上时指向线上） */
+const siteUrl = (h) => (API_BASE ? `${API_BASE.replace(/\/+$/, '')}/${h.replace(/^\.?\//, '')}` : h);
+
+/**
+ * 每日趋势。两根同高的条叠在一起：浅的是浏览量、深的是访客数。
+ * visitors ≤ views 恒成立，所以深色那根永远只露出底部一截，
+ * 一眼能看出"这些浏览是几个人贡献的"。爬虫不画进来——它的量级会把人类压成一条线，
+ * 想看它有多少去看上面那张卡。整列都有透明的感应块，悬停任何高度都出 title。
+ */
+function chart(daily) {
+  const top = Math.max(1, ...daily.map((d) => d.views));
+  const step = 10;
+  const bars = daily.map((d, i) => {
+    const x = i * step;
+    const hv = (d.views / top) * 100;
+    const hu = (d.visitors / top) * 100;
+    return `<g><title>${esc(d.day)}　浏览 ${d.views} ／ 访客 ${d.visitors} ／ 机器人 ${d.bots}</title>`
+      + `<rect class="hit" x="${x}" y="0" width="${step}" height="100"></rect>`
+      + `<rect class="v" x="${x + 1}" y="${100 - hv}" width="${step - 2}" height="${hv}"></rect>`
+      + `<rect class="u" x="${x + 1}" y="${100 - hu}" width="${step - 2}" height="${hu}"></rect></g>`;
+  }).join('');
+  const mid = daily[Math.floor(daily.length / 2)];
+  return `<div class="chart-box">
+    <svg class="chart" viewBox="0 0 ${daily.length * step} 100" preserveAspectRatio="none"
+         role="img" aria-label="每日浏览量与访客数趋势">${bars}</svg>
+    <div class="xaxis"><span>${esc(daily[0].day)}</span><span>${esc(mid.day)}</span>
+      <span>${esc(daily[daily.length - 1].day)}</span></div>
+    <p class="legend"><i class="v"></i>浏览量<i class="u"></i>访客<span class="muted">（峰值 ${top}）</span></p>
+  </div>`;
+}
+
+async function viewStats(days) {
+  const n = days || 30;
+  const s = await call('GET', `api/admin/stats?days=${n}`);
+  const empty = !s.totals.views && !s.totals.bots;
+  const maxPage = Math.max(1, ...s.pages.map((p) => p.views));
+
+  $('#view').innerHTML = `
+    <div class="panel-head">
+      <h2>访问统计</h2>
+      <span class="hint">${esc(s.range.from)} 起 ${s.days} 天。数字只在这里看得到，公开页面不显示任何计数</span>
+      <div class="right range">
+        ${RANGES.map((d) => `<button data-days="${d}" aria-pressed="${d === s.days}">${d} 天</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="stat-cards">
+      <div class="stat"><span>浏览量</span><b>${s.totals.views}</b></div>
+      <div class="stat"><span>访客（按天去重）</span><b>${s.totals.visitors}</b>
+        <em>同一个人连来三天算三次</em></div>
+      <div class="stat bots"><span>机器人（另计）</span><b>${s.totals.bots}</b>
+        <em>不计入左边两个数</em></div>
+    </div>
+
+    ${empty ? '<p class="muted">这段时间还没有访问记录。</p>' : chart(s.daily)}
+
+    <div class="panel-head" style="margin-top:1.6rem"><h2>页面</h2>
+      <span class="hint">按浏览量排，作品与资讯精确到具体某一条</span></div>
+    ${s.pages.length ? `<table>
+      <thead><tr><th>页面</th><th class="num">浏览</th><th>占比</th></tr></thead>
+      <tbody>${s.pages.map((p) => `<tr>
+        <td>${p.href
+    ? `<a href="${esc(siteUrl(p.href))}" target="_blank" rel="noreferrer">${esc(p.label)}</a>`
+    : `<span class="${p.page === '404' ? 'badge draft' : ''}">${esc(p.label)}</span>`}</td>
+        <td class="num">${p.views}</td>
+        <td><span class="bar" style="width:${Math.round((p.views / maxPage) * 100)}%"></span></td>
+      </tr>`).join('')}</tbody></table>` : '<p class="muted">还没有页面被打开过。</p>'}
+
+    <div class="panel-head" style="margin-top:1.6rem"><h2>来源</h2>
+      <span class="hint">只记域名，不记完整地址；站内跳转不算来源</span></div>
+    ${s.refs.length ? `<table>
+      <thead><tr><th>来自</th><th class="num">次数</th></tr></thead>
+      <tbody>${s.refs.map((x) => `<tr>
+        <td>${x.host ? esc(x.host) : '<span class="muted">直接访问（收藏夹、输网址、App 内打开）</span>'}</td>
+        <td class="num">${x.views}</td>
+      </tr>`).join('')}</tbody></table>` : '<p class="muted">还没有来源记录。</p>'}`;
+
+  // 监听挂在 .range 上而不是 #view 上：#view 只是被换了 innerHTML，它本身还是同一个
+  // 元素，挂在它上面的话每切一次天数就多一个监听器，点第三下能触发三次请求。
+  // .range 每次渲染都是新元素，旧的连同监听器一起被丢掉。
+  $('#view .range').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-days]');
+    if (b) viewStats(Number(b.dataset.days)).catch((err) => flash(err.message, true));
   });
 }
 

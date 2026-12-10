@@ -24,6 +24,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sendStatus } = require('../respond');
 const { ROOT } = require('../../config');
+const store = require('../../store');
 
 const prefix = '';
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -77,6 +78,37 @@ function resolveFile(pathname) {
   return null;
 }
 
+/**
+ * 客户端 IP。信任 X-Real-IP / X-Forwarded-For 是安全的：应用只绑 127.0.0.1，
+ * 除了 nginx 没人够得着，而两份网关模板（platform/server/*.conf.tmpl）都设了这两个头。
+ * 本地开发不过代理，拿到的是 ::1。
+ */
+function clientIp(req) {
+  const h = req.headers;
+  return String(h['x-real-ip'] || String(h['x-forwarded-for'] || '').split(',')[0] || '').trim()
+    || req.socket.remoteAddress || '';
+}
+
+/**
+ * 记一次页面访问。**统计挂了不能影响出页面**，所以整个调用吞异常
+ * （store/stats.js 里面还有一层，这是第二道）。
+ *
+ * 为什么计数在这儿而不是前端埋点：埋点要一个 POST 接口，那会正面违反
+ * "前台只读、GET 之外一律 405"（见 routes/public.js，selftest 盯着）。
+ * 而这里手上什么都有——url.query 在，所以 work.html?id=12 能归到具体某条内容。
+ */
+function count(req, url, page) {
+  try {
+    store.stats.hit({
+      page,
+      ip: clientIp(req),
+      ua: req.headers['user-agent'],
+      referer: req.headers.referer || req.headers.referrer,
+      host: req.headers.host,
+    });
+  } catch (_) { /* 统计不是主线 */ }
+}
+
 async function handle(req, res, url) {
   // API 不归我管（含未知的 /api/xxx，交还 router 回 JSON 404）
   if (url.pathname.startsWith('/api/')) return false;
@@ -86,6 +118,10 @@ async function handle(req, res, url) {
 
   const found = resolveFile(url.pathname);
   if (!found) {
+    // 404 也记一笔：不然永远不知道哪个外链写错了。只记看起来像"页面"的路径——
+    // 少一个 favicon.ico 就刷一行的话，这张表就没法看了。
+    const ext = path.extname(url.pathname).toLowerCase();
+    if (req.method === 'GET' && (ext === '' || ext === '.html')) count(req, url, '404');
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
     // 404 不走 public/：静态文件都找不着的时候，别再指望 public/ 里有东西。
     // 配色与 site.css 的 token 手工对齐（夜 #0d0a16 / 冷白 #f2efff / 紫 #8b5cf6）——
@@ -104,6 +140,17 @@ async function handle(req, res, url) {
 
   const { abs, st } = found;
   const ext = path.extname(abs).toLowerCase();
+
+  // 计数：只算 public/ 下的 .html，且只算 GET。
+  //   - console/ 出的 admin.html 不算（那是我自己在看后台，不是访客）
+  //   - /assets/* 不算（一次访问会拖出一串资源，那不是"浏览了一页"）
+  //   - HEAD 不算（多半是探活/监控）
+  // 位置在 ETag 分支**之前**：静态文件是 no-cache，回头客仍然回源只是拿 304，
+  // 放到 304 后面的话第二次访问就丢了。
+  if (req.method === 'GET' && ext === '.html' && abs.startsWith(PUBLIC_DIR + path.sep)) {
+    count(req, url, store.stats.pageKey(abs, url.query));
+  }
+
   const etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
   // 一律 no-cache + ETag：**no-cache 不是不缓存**，是"每次回源校验"，没改就回 304（几十字节）。
   // 这里没有构建流程，文件名不带指纹，所以 max-age 一旦设上，改完 CSS/JS 就得等它过期或教人强刷——

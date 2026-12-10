@@ -127,6 +127,41 @@ CREATE TABLE IF NOT EXISTS settings (
   value      TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+-- ---- 访问统计：**只存按天聚合，不存逐条访问日志** ----
+-- 两个理由：主机是共用的小机器，逐条日志会一路长下去；以及压根就没有一份
+-- 可以泄露的逐次访问轨迹。写入在 store/stats.js，计数点在 routes/static.js。
+-- views 是**人类**浏览量，爬虫单独计在 bots，两者不混——新域名上线初期爬虫
+-- 占绝大多数流量，混在一起整个面板的数字都是假的。
+CREATE TABLE IF NOT EXISTS stats_day (
+  day      TEXT PRIMARY KEY,          -- 'YYYY-MM-DD'，服务器本地日
+  views    INTEGER NOT NULL DEFAULT 0,
+  visitors INTEGER NOT NULL DEFAULT 0,
+  bots     INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS stats_page (
+  day   TEXT NOT NULL,
+  page  TEXT NOT NULL,                -- 'home' | 'works' | 'works:12' | '404'
+  views INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, page)
+);
+
+CREATE TABLE IF NOT EXISTS stats_ref (
+  day   TEXT NOT NULL,
+  host  TEXT NOT NULL,                -- '' = 直接访问。只存域名，不存完整 URL
+  views INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, host)
+);
+
+-- 当日访客指纹。**存的不是 IP**：sha256(SECRET + 当天日期 + IP + UA) 前 16 位。
+-- 盐里带日期，所以隔天的哈希互相关联不起来；而且只留最近两天，过后即删。
+-- 它唯一的用途是回答"今天见过这个人没有"，除此之外读不出任何东西。
+CREATE TABLE IF NOT EXISTS stats_seen (
+  day TEXT NOT NULL,
+  fp  TEXT NOT NULL,
+  PRIMARY KEY (day, fp)
+);
 `);
 
 /**
