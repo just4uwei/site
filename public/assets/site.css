@@ -227,8 +227,9 @@ a:hover { color: #fff; }
 }
 /* .shell 自带 margin:0 auto，在纵向 flex 里是交叉轴 auto 边距——
    auto 边距会吃掉剩余空间、让条目按内容宽收缩，整个首屏就挤成一窄条居中。
-   给足宽度，auto 边距归零，版心恢复正常。 */
-.hero > .shell { width: 100%; }
+   给足宽度，auto 边距归零，版心恢复正常。
+   will-change：滚动时 JS 每帧写 transform/opacity（滞后 + 淡出），提前告知合成器 */
+.hero > .shell { width: 100%; will-change: transform, opacity; }
 /* 满幅底图。外扩一圈给视差留余量：鼠标一动图会反向挪二十来像素，不留就露边 */
 .hero-bg, .banner-bg {
   position: absolute;
@@ -479,10 +480,18 @@ a:hover { color: #fff; }
   transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transition: transform .6s var(--ease), border-color .35s, box-shadow .45s;
 }
+/* 底图拆两层：外层 .portal-bg 只管视差位移（JS 每帧写 transform），
+   内层 img 只管 hover 推近（CSS transition）。合在一张图上会互相打架——
+   视差要跟手、缩放要缓动，两个节奏挤同一个 transform 就谁都别扭。
+   外层上下各外扩 9%：视差按自身高度 ±7% 漂，漂出去的那截从这里出。 */
 .portal-bg {
   position: absolute;
-  inset: 0;
+  inset: -9% 0;
   z-index: -2;
+  overflow: hidden;
+  will-change: transform;
+}
+.portal-bg-i {
   width: 100%;
   height: 100%;
   max-width: none;
@@ -511,7 +520,7 @@ a:hover { color: #fff; }
 }
 a.portal:hover { color: var(--chalk); border-color: rgba(196, 181, 253, .55); box-shadow: 0 34px 80px -34px rgba(139, 92, 246, .85); }
 a.portal:hover::after { opacity: 1; }
-a.portal:hover .portal-bg { transform: scale(1.1); }
+a.portal:hover .portal-bg-i { transform: scale(1.1); }
 .portal-no {
   position: absolute;
   top: 1.1rem;
@@ -789,14 +798,16 @@ a.portal:hover .portal-go { background: var(--violet); border-color: var(--viole
   padding: clamp(5rem, 11vw, 9rem) 0;
   overflow: hidden;
 }
+/* 上下外扩 7% 给视差位移留余量（JS 按自身高度 ±5% 漂） */
 .about-bg {
   position: absolute;
-  inset: 0;
+  inset: -7% 0;
   z-index: 0;
   width: 100%;
   height: 100%;
   max-width: none;
   object-fit: cover;
+  will-change: transform;
 }
 .about-strip::after {
   content: "";

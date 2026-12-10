@@ -236,7 +236,7 @@ function renderPortals(meta) {
     const live = n > 0;
     const tag = live ? 'a' : 'div';
     return `<${tag} class="portal reveal${live ? '' : ' is-soon'}" style="--d:${i}"${live ? ` href="${listHref(k)}"` : ''}>
-      ${artImg(bannerArt(k), 'portal-bg', { focus: FOCUS[k], sizes: '(max-width: 960px) 100vw, 34vw' })}
+      <span class="portal-bg">${artImg(bannerArt(k), 'portal-bg-i', { focus: FOCUS[k], sizes: '(max-width: 960px) 100vw, 34vw' })}</span>
       <span class="portal-no" aria-hidden="true">${NO[k]}</span>
       ${emblem(k, 'portal-icon')}
       <span class="mark">${MARK[k]}</span>
@@ -465,7 +465,15 @@ async function pageAbout(meta) {
 //
 // 全站一个 requestAnimationFrame 循环：星空 + 视差。标签页切到后台时浏览器自己会停掉 rAF。
 
-const FX = { layers: [], px: 0, py: 0, tx: 0, ty: 0 };
+const FX = {
+  layers: [],      // 满幅底图层（hero/banner）：滚动比正文慢
+  portals: [],     // 入口卡底图：按卡片在视口中的位置反向漂
+  about: null,     // 关于长条底图
+  heroShell: null, // 首屏正文：滚动时滞后 + 淡出（夹在"底图慢"和"正文快"之间，纵深才立得起来）
+  heroEl: null,
+  hp: 0,           // 首屏滚动进度 0..1（lerp 平滑后的当前值）
+  px: 0, py: 0, tx: 0, ty: 0,
+};
 
 /**
  * 星空：fixed 的一层 canvas，压在满幅底图之上、正文之下（z-index 1）。
@@ -569,21 +577,68 @@ function initSky() {
   return (t) => { if (t - last < 33) return; last = t; draw(t); };
 }
 
-/** 满幅底图的视差：滚动时比正文慢（有纵深），鼠标移动时反向挪一点 */
+/**
+ * 全站视差，一个 rAF 循环里做完。丝滑的两个前提：
+ *
+ * 1. **先读后写**：getBoundingClientRect 与 style 写入若在同一循环里交替进行，
+ *    每次写入都会让下一次读取强制同步布局（layout thrash），滚动就一顿一顿。
+ *    这里先把所有 rect 读完，再统一写 transform（transform 只走合成，不碰布局）。
+ *    读的都是"没被 JS 加 transform 的父容器"，rect 不受自己写的位移影响。
+ * 2. **lerp 平滑**：滚轮是 100px 一格的离散步进，直接写目标值就是一跳一跳。
+ *    每层都保留当前值、按比例向目标收（0.12~0.15/帧），步进被摊平成滑动，
+ *    iOS 上"滚动中 rAF 暂停、松手恢复"的跳变也被同一个机制兜住。
+ */
 function parallax() {
   FX.px += (FX.tx - FX.px) * 0.06;
   FX.py += (FX.ty - FX.py) * 0.06;
   const vh = window.innerHeight;
+  const half = vh / 2;
+
+  // ---- 读：一次性取完所有矩形 ----
+  const jobs = [];
   for (const el of FX.layers) {
     const r = el.parentElement.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > vh) continue;
-    const y = -r.top * (Number(el.dataset.parallax) || 0.25);
-    el.style.transform = `translate3d(${(-FX.px * 22).toFixed(2)}px,${(y - FX.py * 14).toFixed(2)}px,0)`;
+    jobs.push({ el, r, k: Number(el.dataset.parallax) || 0.25 });
+  }
+  for (const el of FX.portals) {
+    jobs.push({ el, r: el.parentElement.getBoundingClientRect(), amp: -7 });
+  }
+  if (FX.about) jobs.push({ el: FX.about, r: FX.about.parentElement.getBoundingClientRect(), amp: -5 });
+  let hero = null;
+  if (FX.heroShell && FX.heroEl) hero = FX.heroEl.getBoundingClientRect();
+
+  // ---- 写：只写 transform / opacity ----
+  for (const j of jobs) {
+    const { el, r } = j;
+    if (r.bottom < -60 || r.top > vh + 60) continue; // 视口外的层不白忙
+    if (j.k != null) {
+      // 满幅底图：滚动速率打折扣（慢于正文 = 远），鼠标反向轻移
+      const y = -r.top * j.k;
+      el.style.transform = `translate3d(${(-FX.px * 22).toFixed(2)}px,${(y - FX.py * 14).toFixed(2)}px,0)`;
+    } else {
+      // 卡片/长条底图：卡片中心离视口中心越远，图越往反方向漂。
+      // 位移以"层自身高度的百分比"计（translate3d 的百分比参照自身），
+      // 层在 CSS 里上下各外扩了一截（inset 负值），漂移才不会露边。
+      const target = (((r.top + r.height / 2 - half) / vh)) * j.amp;
+      el._py = el._py == null ? 0 : el._py + (target - el._py) * 0.12;
+      el.style.transform = `translate3d(0,${el._py.toFixed(2)}%,0)`;
+    }
+  }
+  if (hero && hero.bottom > 0) {
+    // 首屏正文：比滚动慢半拍往下沉 + 淡出。底图(0.3x) < 正文(1x - 抵消 0.22x) < 页面(1x)
+    const target = Math.min(1, Math.max(0, -hero.top / Math.max(1, hero.height * 0.85)));
+    FX.hp += (target - FX.hp) * 0.16;
+    FX.heroShell.style.transform = `translate3d(0,${(FX.hp * vh * 0.22).toFixed(1)}px,0)`;
+    FX.heroShell.style.opacity = (1 - FX.hp * 0.85).toFixed(3);
   }
 }
 
 function startLoop(sky) {
   FX.layers = $$('[data-parallax]');
+  FX.portals = $$('.portal-bg');
+  FX.about = $('.about-bg');
+  FX.heroShell = $('.hero > .shell');
+  FX.heroEl = $('.hero');
   if (STILL) return;
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
